@@ -6,7 +6,6 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.integration.dsl.IntegrationFlow
 import org.springframework.integration.dsl.integrationFlow
 import soa.numbers.NumberData
-import soa.routing.internal.Parity
 
 private val logger = LoggerFactory.getLogger("soa.Lab5")
 
