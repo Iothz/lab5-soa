@@ -6,13 +6,14 @@
 
 ## What I specified
 
-All changes are focused on making the application design, data flow and behavior identical to the target architecture defined in `docs/EIP.png` with no cross dependencies.
+All changes are focused on making the application design, data flow, and behavior identical to the target architecture defined in `docs/EIP.png` without cyclic dependencies.
 By comparing the initial starter implementation (`diagrams/before.png`) against the target diagram, the following differences and issues were identified before modifying the code:
 - **Negative numbers not received:** Counter events reached the listener, but negative numbers published by `publishNegative()` were silently ignored.
 - **Inverted channel types:** `evenChannel` was configured as publish-subscribe instead of direct (point-to-point), while `oddChannel` was an undeclared direct channel instead of publish-subscribe.
 - **Message competition in odd module:** `OddFlows` and `SomeService` competed for odd messages (only one received each message) instead of both receiving every message.
 - **Unwanted filter and discard flow:** `OddFlows` contained a filter checking `isEven` (rejecting all odd numbers) and an empty `discardChannel` flow, neither of which exists in the target diagram.
 - **Modularity violation:** The router in `routing` depended directly on `OddNumberData` from the `odd` module, introducing a circular dependency between modules.
+
 ## What I changed
 
 Edited the following files:
@@ -48,23 +49,26 @@ The technical decisions made to match the target EIP patterns and Spring Modulit
 
 Once the changes were implemented to match the target diagram, the verification was carried out following these steps:
 1. **Automated tests (`./gradlew test`):**
-  - Removed `@Disabled` from `ModularityTests.kt` and `IntegrationFlowTests.kt`.
-  - The first failure occurred in `ModularityTests` because `RoutingFlows` was importing and using `OddNumberData` from the `odd` module, causing a cyclic dependency violation.
-  - After replacing it with `Parity.isEven`, tests failed again because `runCatching { ... }.isFailure` was kept, always returning `false` and sending all numbers to `evenChannel`. Switching to a standard `if (Parity.isEven(m.data))` fixed the routing and made all integration tests pass.
+   - Removed `@Disabled` from `ModularityTests.kt` and `IntegrationFlowTests.kt`.
+   - The first failure occurred in `ModularityTests` because `RoutingFlows` was importing and using `OddNumberData` from the `odd` module, causing a cyclic dependency violation.
+   - After replacing it with `Parity.isEven`, tests failed again because `runCatching { ... }.isFailure` was kept, always returning `false` and sending all numbers to `evenChannel`. Switching to a standard `if (Parity.isEven(m.data))` fixed the routing and made all integration tests pass.
 2. **Code quality checks (`./gradlew check`):**
-  - Ran `./gradlew ktlintFormat` to clean up unused imports (such as the unused `Parity` in `OddFlows.kt`), followed by `./gradlew check` to verify that both tests and linter passed without errors.
+   - Ran `./gradlew ktlintFormat` to clean up unused imports (such as the unused `Parity` in `OddFlows.kt`), followed by `./gradlew check` to verify that both tests and linter passed without errors.
 3. **Manual verification (`./gradlew bootRun`):**
-  - Inspected the console output to confirm the target behavior:
-    - Negative numbers and counter numbers both produce `Event received` logs and pass through the gateway.
-    - Even numbers only reach `Even Handler`.
-    - Odd numbers reach both `Odd Handler` and `SomeService`.
-    - No messages are rejected or discarded.
+   - Inspected the console output to confirm the target behavior:
+     - Negative numbers and counter numbers both produce `Event received` logs and pass through the gateway.
+     - Even numbers only reach `Even Handler`.
+     - Odd numbers reach both `Odd Handler` and `SomeService`.
+     - No messages are rejected or discarded.
     
 ## AI disclosure
 
 - **Tools / skills:** Gemini AI through chat.
-- **Purpose:** Exploring the code, explaining and redacting.
-- **Representative prompts:** … (or appendix)
+- **Purpose:** Exploring the code, identifying architectural differences, explaining Spring Integration and Modulith behaviors, and structuring the report.
+- **Representative prompts:**
+  - "I will tell you the differences I found between starter and target, tell me if they are correct."
+  - "Why does `if (Parity.isEven(m.data))` work, but with `runCatching { Parity.isEven(m.data) }.isFailure` no tests pass?"
+  - "What does the filter in OddFlows do exactly?"
 - **Affected files/sections:** All edited files were affected by AI to some extent, but the final implementation was
   reviewed by the author, and all suggestions were either accepted, modified, or rejected.
 - **Validation steps:** All suggestions were reviewed by the author and either accepted, modified, or rejected. The
